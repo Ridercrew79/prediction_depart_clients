@@ -1,153 +1,38 @@
-# ==========================================
-# 1. Importation des bibliothèques
-# ==========================================
-
-import pandas as pd
 import joblib
 
-from pathlib import Path
-
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.impute import SimpleImputer
-from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+
+from src.preprocessing import prepare_data
 
 
-# ==========================================
-# 2. Définir les chemins
-# ==========================================
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-DATA_PATH = BASE_DIR / "data" / "dataset_customer_churn.xlsx"
-
-MODEL_PATH = BASE_DIR / "models" / "churn_model.pkl"
+# 1. Préparer les données
+X_train, X_test, y_train, y_test, preprocessor = prepare_data()
 
 
-# ==========================================
-# 3. Charger le dataset
-# ==========================================
-
-df = pd.read_excel(DATA_PATH)
-
-print("Dataset chargé avec succès !")
-print("Dimensions :", df.shape)
-
-
-# ==========================================
-# 4. Nettoyage des données
-# ==========================================
-
-df = df.drop_duplicates()
-
-df = df.dropna(subset=["depart"])
-
-print("\nValeurs manquantes :")
-print(df.isnull().sum())
-
-
-# ==========================================
-# 5. Séparer X et y
-# ==========================================
-
-X = df.drop(columns=["depart", "client_id"])
-
-y = df["depart"]
-
-print("\nDimensions de X :", X.shape)
-print("Dimensions de y :", y.shape)
-
-
-# ==========================================
-# 6. Identifier les colonnes
-# ==========================================
-
-numeric_features = X.select_dtypes(
-    include=["int64", "float64"]
-).columns
-
-categorical_features = X.select_dtypes(
-    include=["str", "object", "category", "bool"]
-).columns
-
-
-# ==========================================
-# 7. Prétraitement numérique
-# ==========================================
-
-numeric_transformer = Pipeline(steps=[
-    ("imputer", SimpleImputer(strategy="median")),
-    ("scaler", StandardScaler())
-])
-
-
-# ==========================================
-# 8. Prétraitement catégoriel
-# ==========================================
-
-categorical_transformer = Pipeline(steps=[
-    ("imputer", SimpleImputer(strategy="most_frequent")),
-    ("encoder", OneHotEncoder(handle_unknown="ignore"))
-])
-
-
-# ==========================================
-# 9. Combiner les prétraitements
-# ==========================================
-
-preprocessor = ColumnTransformer(transformers=[
-    ("num", numeric_transformer, numeric_features),
-    ("cat", categorical_transformer, categorical_features)
-])
-
-
-# ==========================================
-# 10. Diviser les données
-# ==========================================
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42,
-    stratify=y
-)
-
-print("\nDonnées d'entraînement :", X_train.shape)
-print("Données de test :", X_test.shape)
-
-
-# ==========================================
-# 11. Créer le modèle Random Forest
-# ==========================================
-
+# 2. Créer le modèle
 model = Pipeline(steps=[
-    ("preprocessor", preprocessor),
-    ("classifier", RandomForestClassifier(
-        n_estimators=100,
-        random_state=42
-    ))
+    ("preprocessing", preprocessor),
+    ("classifier", LogisticRegression(max_iter=1000))
 ])
 
 
-# ==========================================
-# 12. Entraîner le modèle
-# ==========================================
-
-print("\nDébut de l'entraînement...")
-
+# 3. Entraîner le modèle
 model.fit(X_train, y_train)
 
-print("Entraînement terminé avec succès !")
+
+# 4. Calculer les prédictions
+y_pred = model.predict(X_test)
 
 
-# ==========================================
-# 13. Sauvegarder le modèle
-# ==========================================
+# 5. Évaluer le modèle
+accuracy = model.score(X_test, y_test)
 
-joblib.dump(model, MODEL_PATH)
+print("Entraînement terminé !")
+print("Accuracy :", accuracy)
 
-print("\nModèle sauvegardé avec succès !")
-print("Emplacement :", MODEL_PATH)
+
+# 6. Sauvegarder le modèle
+joblib.dump(model, "models/logistic_regression.pkl")
+
+print("Modèle sauvegardé dans models/logistic_regression.pkl")
